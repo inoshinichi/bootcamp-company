@@ -15,9 +15,7 @@
 `<HOME>` は `echo $HOME` の結果（`~` は使えない）。Windows は Git Bash で実行し、`npx` の前に `cmd /c` を付ける。Windows の `<HOME>` は PowerShell の `$HOME`（`C:\Users\…` の形）を使う（Git Bash の `/c/Users/…` の形では動かないことがある・実機では未確認）。
 
 ```bash
-claude mcp add --scope user gmail -- npx -y @gongrzhe/server-gmail-autoauth-mcp
-claude mcp add --scope user google-calendar -e GOOGLE_OAUTH_CREDENTIALS=<HOME>/.gmail-mcp/gcp-oauth.keys.json -- npx -y @cocal/google-calendar-mcp
-claude mcp add --scope user google-drive -e GDRIVE_CREDS_DIR=<HOME>/.gmail-mcp -- npx -y @isaacphi/mcp-gdrive
+# Gmail・Google カレンダー・Google ドライブは、この一覧に入れない（公式でない部品のため）。下の「Google 連携（予備）」を見る。
 claude mcp add --scope user ms-365 -- npx -y @softeria/ms-365-mcp-server        # Azure のアプリ登録が済んだ人だけ
 claude mcp add --scope user slack -- npx -y @modelcontextprotocol/server-slack  # Bot Token がある人だけ
 ```
@@ -26,84 +24,32 @@ claude mcp add --scope user slack -- npx -y @modelcontextprotocol/server-slack  
 
 ---
 
-## Google 連携セットアップ（Gmail + Calendar + Drive 一括 / 初回のみ）
+## Google 連携（予備）— Google 公式の MCP を使う
 
-ユーザーが「Google 連携セットアップして」「Gmail 使いたい」「Drive 使いたい」「Calendar 連携」等と言ったら、**ステップバイステップで案内** する。
-1つの Google Cloud プロジェクトで Gmail/Calendar/Drive すべての OAuth クライアントを共用できる。
+⚠️ **通常は使わない。** Gmail・Google カレンダー・Google ドライブは、Claude の「コネクター」のボタンでつなぐ（`connections.md` §2-B）。
+このセクションは、**コネクターが使えない人**（APIキーでしかログインできない、など）だけが使う。
 
-**秘書はステップ毎に「次に進みますか？」と確認しながら進める。Claude が自動でできる部分（コマンド実行など）は秘書が代行する。**
+### 背景（2026-11-24 の Google の発表）
+- AI エージェントが Gmail・Google ドライブ・Google カレンダーなどの Google Workspace のデータに触るときは、REST API を直接呼ぶのではなく、**Google 公式の Workspace MCP サーバー（または Workspace CLI）** を使うことが必須になる。技術的な強制は **2027-02-01** から。（出典: [Google Workspace Updates](https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html)）
+- そのため、以前この手順書で案内していた**公式でない部品**（`@gongrzhe/server-gmail-autoauth-mcp`・`@cocal/google-calendar-mcp`・`@isaacphi/mcp-gdrive` と、鍵ファイル `~/.gmail-mcp/gcp-oauth.keys.json` を使う方式）は、**もう案内しない**。2027-02-01 以降は使えなくなるおそれがある。
+- すでにその方式でつないでいる受講者には、Claude の「コネクター」のボタン（`connections.md` §2-B）への切り替えを案内する。
 
-### Step 1: Google Cloud Console でプロジェクト作成（人間操作）
-1. [Google Cloud Console](https://console.cloud.google.com/) を開く
-2. プロジェクト名を任意で（例: `my-company-mcp`）作成
+### Google 公式のサーバー（Google の案内: [Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)・[ツール一覧](https://developers.google.com/workspace/guides/mcp-server-tools)）
+| 何を | サーバーの宛先 |
+|---|---|
+| Gmail | `https://gmailmcp.googleapis.com/mcp/v1` |
+| Google ドライブ | `https://drivemcp.googleapis.com/mcp/v1` |
+| Google カレンダー | `https://calendarmcp.googleapis.com/mcp/v1` |
 
-### Step 2: 必要な API を有効化（人間操作）
-「APIとサービス」→「ライブラリ」で以下を順に有効化:
-- Gmail API
-- Google Calendar API
-- Google Drive API
+### つなぐ手順（人間操作・秘書は1ステップごとに「次に進みますか？」と確認）
+1. Google の案内ページ（上の Configure…）を開き、**自分の Google アカウント用**の「Quick setup for personal use」（個人用の簡単設定）で、Google Cloud のプロジェクトと OAuth クライアントを作る。複数人で使う場合は、同じページの「Enable the MCP services」から始める。
+2. OAuth クライアントを作るとき、**「Use this client for an AI-powered agent」（AIエージェント用）** を選ぶ（Google の指定。選ばないと、AI エージェントとして扱われない）。
+3. 使うサービスの MCP を有効にする（例: `gcloud services enable gmailmcp.googleapis.com drivemcp.googleapis.com calendarmcp.googleapis.com --project=<プロジェクトID>`）。
+4. Claude にサーバーの宛先と OAuth クライアントを登録する。**登録の具体的な操作は、Google の案内ページの最新の手順に従う。**
+5. 初回のログインで、**自分の Google アカウント**で許可する。
 
-### Step 3: OAuth 同意画面の設定（人間操作）
-「OAuth 同意画面」→ User Type: **外部** を選択 → 必須項目入力（アプリ名・サポートメール等）。
-公開ステータスは **「テスト」のままで OK**（本番公開・Google審査は不要）。
-
-### 🟥 Step 3.5: テストユーザーに自分のメールアドレスを追加（人間操作・**最重要・絶対に飛ばさない**）
-
-「OAuth 同意画面」→「テストユーザー」→「ADD USERS / ユーザーを追加」→ **自分の Gmail アドレスを入力** → 保存。
-
-> ⚠️ **ここを飛ばすと、後で必ず `アクセスをブロック: …が Google の審査プロセスを完了していません`／`access_denied` エラーになります。**
-> これは受講者が最もつまずく原因No.1です。秘書はこのステップを必ず明示し、「自分のアドレスを追加しましたか？」と確認してから次に進むこと。
->
-> 📌 補足（持ち帰り知識）: 公開ステータスが「テスト」の間は、Google の機密スコープ（Gmail等）の認証が **約7日で失効** します。失効したら「Gmail 連携を再認証して」と秘書に言えば 30秒で復旧できます（同意画面をブラウザでもう一度許可するだけ）。
-
-### Step 4: OAuth クライアント ID 作成（人間操作）
-「認証情報」→「OAuth クライアント ID 作成」
-- アプリの種類: **デスクトップアプリ**（⚠️「ウェブアプリケーション」を選ぶと `redirect_uri_mismatch` になります。必ずデスクトップアプリ）
-- 名前: `bootcamp-company-mcp`（任意）
-- 作成後、鍵ファイル（JSON）を **ダウンロード**
-
-### Step 5: 鍵ファイルを配置（**ここから秘書が自動で代行**）
-
-Gmail・Calendar・Drive の3つは **同じ1つの鍵ファイル（`gcp-oauth.keys.json`）を共用** します。
-だから配置は **1ファイルを1箇所に置くだけ**。秘書がダウンロードしたファイルのパスを聞いて、Bash で実行:
-
-```bash
-mkdir -p ~/.gmail-mcp
-cp "<ダウンロードした鍵ファイルのパス>" ~/.gmail-mcp/gcp-oauth.keys.json
-echo "配置完了。HOME は $HOME です（次の Step 5.5 で使います）"
-```
-
-> Calendar(@cocal)と Drive(@isaacphi)は固定パスを持たず、環境変数で鍵の場所を教える方式です（各 MCP の公式仕様）。
-> Gmail と同じ `~/.gmail-mcp/gcp-oauth.keys.json` を指せば共用でき、**追加のコピーは不要**です。
-
-### Step 5.5: サーバーを登録する（**秘書が自動で代行**）
-
-このファイルの冒頭「サーバーの登録」の `claude mcp add` を、Gmail・Calendar・Drive の3行だけ実行する。
-**MCP の環境変数は `~` や `$HOME` を展開しない**ため、`<HOME>` は `echo $HOME` で確かめた実際の場所に置き換える（例:
-`/Users/<実ユーザー名>/.gmail-mcp/gcp-oauth.keys.json`（Drive は `/Users/<実ユーザー名>/.gmail-mcp`）を反映する。
-
-> 💡 v1.0.0 までは同梱の `.mcp.json` に `REPLACE_ME` を書き換える方式だった。v1.1.0 からは上の `claude mcp add` でその人のパソコンに登録する。
-
-### Step 6: Claude Code を再起動（人間操作）
-
-🔖 **再起動を案内する前に、必ず `secretary/_resume.md` にしおりを書く**（「再起動しおりプロトコル」参照）。
-その上でユーザーに「Claude Code を一度終了して再起動してください」と案内。
-
-### Step 7: 初回 OAuth 認証（半自動）
-
-再起動後、最初に Gmail/Calendar/Drive の MCP ツールを使うと、ブラウザが自動で開いて Google ログイン → 許可 → 完了。
-（この Step が完了したら `_resume.md` を削除してしおりを閉じる。）
-**Step 3.5 でテストユーザーに追加したのと同じアカウントでログインすること**（別アカウントだと空のメールボックスに繋がって「動いてるのに何も出ない」状態になる）。
-
-完了後、「メール送って」「予定確認して」「Drive のあの資料」など試してみる。
-
-> ❗ うまくいかないとき（秘書の対処手順）:
-> 1. まず `test -f ~/.gmail-mcp/gcp-oauth.keys.json && echo OK` で鍵の配置を確認。
-> 2. 実際に Gmail MCP を1回叩いてエラー文字列を取得する（推測で断定しない）。
-> 3. `access_denied`／`403`／`審査プロセス` を含む → **Step 3.5 のテストユーザー追加漏れ**。追加すれば再起動不要でもう一度試すだけ。
-> 4. `redirect_uri_mismatch` → Step 4 を「ウェブアプリ」で作った疑い。デスクトップアプリで作り直し。
-> 5. 鍵は正しいのに繋がらず、現セッションで一度も成功していない → 設定前に起動した Claude Code のまま。再起動を案内。
-> 6. 原因が確定するまで「テストユーザー漏れだと思います」等の**確率での断定はしない**。必ず実エラーで確定してから案内する。
+> ⚠️ 上の手順を、このリポジトリの手順書としては実機で通して確かめていない（未検証）。つまずいたら、推測で進めず、Google の案内ページを読み直す。
+> ⚠️ 送る・消す・書き換えるは、本人が中身を見て「送って」と言うまでしない（`connections.md` の原則 8 と同じ）。
 
 ---
 

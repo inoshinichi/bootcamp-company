@@ -47,21 +47,15 @@ Create an API token at [Notion Integrations](https://www.notion.so/my-integratio
 
 ### Google Calendar (fallback)
 
-> Normally not needed: connect Google Calendar with the one-click Claude connector instead. This is a fallback only for when the connector cannot be used (it needs a Google Cloud key and is hard for beginners).
+> Normally not needed: connect Google Calendar with the one-click Claude connector instead. This is a fallback only for when the connector cannot be used.
 
 Schedule management. The secretary can register meetings and set reminders.
 
-```bash
-claude mcp add --scope user google-calendar \
-  -e GOOGLE_OAUTH_CREDENTIALS=/path/to/gcp-oauth.keys.json \
-  -- npx -y @cocal/google-calendar-mcp
-```
+**Use Google's official MCP server.** In its 2026-11-24 announcement, Google said that AI agents accessing Google Workspace data (Gmail, Drive, Calendar, etc.) must use Google's official Workspace MCP servers (or the Workspace CLI) instead of calling the REST APIs directly. Technical enforcement begins on **2027-02-01** ([Google's announcement](https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html)). Unofficial packages (such as `@cocal/google-calendar-mcp`), which this guide used to describe, are **no longer recommended**.
 
-**Prerequisites:**
-1. Create a project in [Google Cloud Console](https://console.cloud.google.com/)
-2. Enable the Calendar API
-3. Create OAuth 2.0 credentials (Desktop app type)
-4. Download the credentials JSON
+- Official Calendar server endpoint: `https://calendarmcp.googleapis.com/mcp/v1`
+- Follow Google's guide ([Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)). Use "Quick setup for personal use" to create a Google Cloud project and an OAuth client for your own Google Account, and choose **"Use this client for an AI-powered agent"** for the client.
+- ⚠️ These steps have not been verified end-to-end for this guide.
 
 **Capabilities:**
 - Create, view, modify, and delete events
