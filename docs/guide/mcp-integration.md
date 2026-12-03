@@ -46,21 +46,15 @@ claude mcp add --scope user notion -e NOTION_TOKEN=ntn_YOUR_TOKEN -- npx -y @not
 
 ### Google Calendar（予備）
 
-> ⚠️ **通常は使いません。** Google カレンダーは Claude の「コネクター」のボタンでつなぎます（[準備の紙](./junbi)）。下は、コネクターが使えない特別な事情があるときの**予備の手順**です（Google Cloud での鍵づくりが必要で、初心者には難しいです）。
+> ⚠️ **通常は使いません。** Google カレンダーは Claude の「コネクター」のボタンでつなぎます（[準備の紙](./junbi)）。下は、コネクターが使えない特別な事情があるときの**予備**です。
 
 スケジュール管理。秘書がミーティングの登録やリマインダーを設定できます。
 
-```bash
-claude mcp add --scope user google-calendar \
-  -e GOOGLE_OAUTH_CREDENTIALS=/path/to/gcp-oauth.keys.json \
-  -- npx -y @cocal/google-calendar-mcp
-```
+**Google 公式の MCP を使います。** 2026-11-24 の Google の発表で、AI エージェントが Google Workspace（Gmail・ドライブ・カレンダーなど）に触るときは、REST API の直接呼び出しではなく Google 公式の MCP サーバー（または CLI）を使うことが必須になりました。技術的な強制は **2027-02-01** からです（[Google の発表](https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html)）。公式でない部品（`@cocal/google-calendar-mcp` など）は、以前この手順書で案内していましたが、**もう案内しません**。
 
-**事前準備:**
-1. [Google Cloud Console](https://console.cloud.google.com/) でプロジェクトを作成
-2. Calendar API を有効化
-3. OAuth 2.0 認証情報を作成（デスクトップアプリ）
-4. 認証情報の JSON をダウンロード
+- カレンダーの公式サーバーの宛先: `https://calendarmcp.googleapis.com/mcp/v1`
+- つなぎ方は、Google の案内（[Configure the Google Workspace MCP servers](https://developers.google.com/workspace/guides/configure-mcp-servers)）に従います。自分の Google アカウント用の「Quick setup for personal use」で、Google Cloud のプロジェクトと OAuth クライアントを作り、クライアントは **「Use this client for an AI-powered agent」** を選びます。
+- ⚠️ この手順は、このガイドとしては実機で確かめていません（未検証）。
 
 **できること:**
 - 予定の作成・確認・変更・削除
